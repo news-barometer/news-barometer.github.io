@@ -150,6 +150,14 @@ body.editing .ro-only{display:none}
 input[type="date"]{border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;padding:7px 10px}
 .msg{font-size:14px;color:var(--muted);min-height:18px}
 
+/* sentinels: early-warning signs, no weight in the model */
+.wt{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line);align-items:start}
+.wt .nm{font-family:var(--display);font-size:19px;font-weight:600;line-height:1.15}
+.wt .full{display:block;color:var(--muted);font-size:13.5px;margin-top:2px;line-height:1.4}
+.wt .ev{grid-column:2;font-size:14px;line-height:1.4;font-style:italic}
+.wt .pill.v2{background:var(--alert);border-color:var(--alert);color:var(--surface)}
+.wt-sum{font-family:var(--display);font-size:22px;font-weight:600;line-height:1.15}
+
 /* history */
 .hist{display:grid;grid-template-columns:auto 1fr auto;gap:8px 12px;font-size:14px;align-items:center}
 .hist .d{color:var(--muted);font-family:var(--display);letter-spacing:.04em}
@@ -216,6 +224,13 @@ header>.eyebrow{padding-right:112px}
   <h2 id="s-title"><span class="l-ru">Четыре исхода и их вероятность до конца 2027 года</span><span class="l-en">Four outcomes and their probability by the end of 2027</span></h2>
   <p class="small muted"><span class="l-ru">Отсортированы по текущей оценке. «База» — стартовая вероятность до учёта индикаторов.</span><span class="l-en">Sorted by the current assessment. "Base" is the starting probability before indicators are applied.</span></p>
   <div id="scen"></div>
+</section>
+
+<section class="card" aria-labelledby="w-title">
+  <h2 id="w-title"><span class="l-ru">Сторожа раннего предупреждения</span><span class="l-en">Early-warning sentinels</span></h2>
+  <p class="wt-sum" id="watch-sum"></p>
+  <p class="small muted"><span class="l-ru">Шесть признаков, которые обычно предшествуют резкому повороту. На вероятности и шкалы не влияют. «Спокойно» — признаков не найдено. «Внимание» — выполняется принятое ранее решение или есть сообщения без официального подтверждения. «Сработал» — официальное решение за последние 7 дней.</span><span class="l-en">Six signs that usually precede a sharp turn. They do not affect the probabilities or the scales. "Calm" — no signs found. "Watch" — an earlier decision is still being carried out, or there are reports without official confirmation. "Triggered" — an official decision within the last 7 days. Evidence notes are in Russian.</span></p>
+  <div id="watch"></div>
 </section>
 
 <section class="card" aria-labelledby="a-title">
@@ -407,9 +422,26 @@ header>.eyebrow{padding-right:112px}
     {n:'Коалиция за остановку', g:'К договору', t:'Внутри обеих стран растёт коалиция за прекращение войны', s:'опросы (в России — ВЦИОМ и ФОМ; в Украине — КМИС) и публичные голоса из околовластных кругов: бизнес, губернаторы, военные блогеры. По Стэнли и Гоэмансу войны заканчиваются сдвигом внутренней коалиции, а не только усталостью', e:{A:.2,B:.4,C:-.4,D:.5}, c:'власть', side:-1, en:{n:'Coalition for stopping', t:'A coalition for ending the war grows inside both countries', s:'polls (Russia — VCIOM and FOM; Ukraine — KIIS) and public voices from circles close to power: business, governors, military bloggers. By Stanley and Goemans, wars end through a shift in the domestic coalition, not through fatigue alone'}}
   ];
   // SEED: оценка Claude; при публикации новой оценки меняется только этот блок
+  // sentinels: names are fixed here; statuses (0 calm, 1 watch, 2 triggered) and evidence live in SEED.watch
+  const SENT = [
+    {id:'С1', ru:'Выезд гражданских', rs:'распоряжения о выезде семей дипломатов, рекомендации не ездить в страны Балтии, Польшу, Финляндию; сокращение персонала диппредставительств РФ там же', en:'Civilian departure', es:'ordered departure of diplomats\' families, do-not-travel advisories for the Baltic states, Poland, Finland; cuts in Russian diplomatic staff there'},
+    {id:'С2', ru:'Семьи военных США в Европе', rs:'эвакуация или отмена направления семей в европейские гарнизоны', en:'US military families in Europe', es:'evacuation, or families no longer sent to European garrisons'},
+    {id:'С3', ru:'Страхование судов', rs:'Балтика или Финский залив в списке районов военного риска, резкий рост ставок', en:'Ship insurance', es:'the Baltic or the Gulf of Finland on the war-risk list, a sharp rise in rates'},
+    {id:'С4', ru:'Воздушное пространство', rs:'бюллетень EASA по Балтике, закрытие неба над Калининградской областью, массовая отмена рейсов', en:'Airspace', es:'an EASA bulletin for the Baltic, closure of Kaliningrad airspace, mass flight cancellations'},
+    {id:'С5', ru:'Присутствие США в Европе', rs:'официально объявленные сокращения или выводы сил', en:'US presence in Europe', es:'officially announced force reductions or withdrawals'},
+    {id:'С6', ru:'Выбор целей в России', rs:'официально подтверждённое участие спецслужб или военных стран НАТО', en:'Target selection inside Russia', es:'officially confirmed participation of NATO states\' intelligence services or militaries'}
+  ];
   const SEED = {
     date:'2026-12-15',
     vals:[0,0,0,1,1,1,0,0,0,1,2,1,2,2,1,0,1,2,1,1,1,2,1,0,0,0,1],
+    watch:{date:'2026-12-15', s:[0,0,0,0,1,1], ev:[
+      'Госдеп США: Эстония, Латвия, Литва, Польша, Финляндия — уровень 1, самый низкий (проверено 15.12). МИД ФРГ по Латвии, 11.12: предупреждения о поездках нет. Распоряжений о выезде семей дипломатов и новых данных о сокращении персонала диппредставительств РФ за 8–15.12 не найдено.',
+      'Сообщений об эвакуации семей или отмене их направления в европейские гарнизоны за 8–15.12 не найдено (поиск по Stars and Stripes и агентствам).',
+      'Действует список JWLA-035, последний пересмотр — сентябрь 2026: Балтики и Финского залива в нём нет (Lloyd\'s Market Association, проверено 15.12). Сообщений о резком росте ставок по Балтике не найдено.',
+      'Отдельного бюллетеня EASA по Балтике не найдено (список EASA на 27.10, обзор действующих бюллетеней на 13.12). Сообщений о закрытии неба над Калининградской областью за 8–15.12 не найдено. 21.11 расписание в Храброво менялось из-за временных ограничений (Росавиация, по Интерфаксу).',
+      'Нового приказа за 8–15.12 не найдено. Выполняется решение от 1.05.2026: вывод около 5000 военных из Германии за 6–12 месяцев (Пентагон, по Reuters). Проект приказа о более широком выводе — по данным источников изданий, не подписан. Итоги пересмотра присутствия не опубликованы.',
+      'По данным WDR от 7.12, BND готовится с 1.01.2027 передавать Украине координаты целей в России. Правительство ФРГ это не подтвердило и не опровергло (AFP, dpa). Песков 7.12: прямое участие ведомств ФРГ придало бы теме «особое значение» (dpa). Официального подтверждения нет.'
+    ]},
     notes:[
       'За 30 дней: 0 раундов; последний — 10–11.11, Абу-Даби. Песков 7.12: новый трёхсторонний раунд до конца года не планируется (Ведомости). 9.12 — видеовстреча Украины, США, Европы и НАТО без России (Al Jazeera), раундом не считается. Сдвинет: вверх — раунд делегаций или дата, подтверждённая обеими сторонами.',
       'Позиции повторены: Путин 10.12 — задача по оставшейся части Донбасса сохраняется (прямая линия, по Ленте). Зеленский: территориальный вопрос возможен только через референдум (обзор Библиотеки Палаты общин, 19.11). Новых формул за 8–15.12 нет. Сдвинет: вверх — одна из сторон официально меняет формулу.',
@@ -625,6 +657,14 @@ header>.eyebrow{padding-right:112px}
     h+='<h3>'+L('Через теории окончания войн','Through theories of war termination')+'</h3><p>'+Ls.join('</p><p>')+'</p>';
     el.innerHTML=h;
   }
+  function renderWatch(){
+    const w=SEED.watch; if(!w) return;
+    const P=en()?['Calm','Watch','Triggered']:['Спокойно','Внимание','Сработал'];
+    const n=k=>w.s.filter(x=>x===k).length;
+    $('watch-sum').textContent=L('Сработали: ','Triggered: ')+n(2)+L(' · внимание: ',' · watch: ')+n(1)+L(' · спокойно: ',' · calm: ')+n(0)+L(' · проверено ',' · checked ')+fmt(w.date);
+    $('watch').innerHTML=SENT.map((x,i)=>'<div class="wt"><span class="pill v'+w.s[i]+'">'+P[w.s[i]]+'</span><div><b class="nm">'+L(x.ru,x.en)+'</b><span class="full">'+L(x.rs,x.es)+'</span></div><div class="ev"></div></div>').join('');
+    $('watch').querySelectorAll('.ev').forEach((e,i)=>{ e.textContent=w.ev[i]; });
+  }
   function render(){ const r=compute(state.vals); renderVerdict(r); renderScen(r); renderHist(); renderAnalysis(r); }
 
   function applyLang(){
@@ -633,7 +673,7 @@ header>.eyebrow{padding-right:112px}
     document.title=L('Барометр войны','War Barometer');
     document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===LANG)));
     $('seed-date').textContent=fmt(SEED.date); $('next-date').textContent=L('около ','around ')+nextDate(SEED.date);
-    buildInds(); paintInds(); editLabel(); render();
+    buildInds(); paintInds(); editLabel(); renderWatch(); render();
   }
   document.querySelectorAll('.lang button').forEach(b=>b.addEventListener('click',()=>{ LANG=b.dataset.lang; try{localStorage.setItem(LANGKEY,LANG);}catch(e){} applyLang(); }));
 
